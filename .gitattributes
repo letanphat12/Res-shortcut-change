@@ -1,0 +1,5 @@
+* text=auto
+# build.bat luu san CRLF de cmd.exe chay dung goto/label.
+*.bat -text
+*.ico binary
+*.png binary
