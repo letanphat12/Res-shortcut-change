@@ -25,8 +25,8 @@ namespace ResShortcut
             public override string ToString()
             {
                 string s = Res.ToString();
-                if (IsNvCustom) s += "    [NVIDIA custom]";
-                if (Missing) s += "    [không có trên màn hình này]";
+                if (IsNvCustom) s += Strings.TagNvCustom;
+                if (Missing) s += Strings.TagMissing;
                 return s;
             }
         }
@@ -37,6 +37,7 @@ namespace ResShortcut
         private ComboBox _cbNormal;
         private ComboBox _cbCustom;
         private ComboBox _cbScaling;
+        private ComboBox _cbLanguage;
         private CheckBox _chkOnlyNv;
         private CheckBox _chkAutoStart;
         private CheckBox _chkRestore;
@@ -48,6 +49,7 @@ namespace ResShortcut
         private Label _lblNvStatus;
         private Label _lblCurrent;
         private Font _boldFont;
+        private bool _autoStartChecked;
 
         private List<Resolution> _modes = new List<Resolution>();
         private List<Resolution> _nvCustoms = new List<Resolution>();
@@ -67,8 +69,9 @@ namespace ResShortcut
         public SettingsForm(AppConfig cfg, Icon icon)
         {
             _cfg = cfg.Clone();
+            _autoStartChecked = AutoStart.IsEnabled();
 
-            Text = "ResShortcut – Cài đặt";
+            Text = Strings.SettingsTitle;
             Font = SystemFonts.MessageBoxFont;
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -80,6 +83,62 @@ namespace ResShortcut
 
             BuildUi();
             LoadValues();
+        }
+
+        /// <summary>Đổi ngôn ngữ ngay lập tức khi người dùng chọn trong menu khay hoặc ô Ngôn ngữ.</summary>
+        public void ApplyLanguage(AppLanguage lang)
+        {
+            if (_loading) return;
+            CaptureToWorkingConfig();
+            _cfg.Language = lang;
+            Strings.Current = lang;
+            RebuildUi();
+        }
+
+        private void CaptureToWorkingConfig()
+        {
+            DisplayInfo d = SelectedDisplay;
+            if (d != null) _cfg.DisplayDevice = d.DeviceName;
+            Resolution normal = SelectedRes(_cbNormal);
+            if (normal != null) _cfg.NormalRes = normal;
+            Resolution custom = SelectedRes(_cbCustom);
+            if (custom != null) _cfg.CustomRes = custom;
+            _cfg.Scaling = SelectedScaling;
+            _cfg.OnlyNvidiaCustom = _chkOnlyNv.Checked;
+            _cfg.RestoreOnExit = _chkRestore.Checked;
+            _cfg.Persist = _chkPersist.Checked;
+            _cfg.ShowNotifications = _chkNotify.Checked;
+            _cfg.ToggleHotkey = _hkToggle.Value;
+            _cfg.CustomHotkey = _hkCustom.Value;
+            _cfg.NormalHotkey = _hkNormal.Value;
+            _autoStartChecked = _chkAutoStart.Checked;
+        }
+
+        private void RebuildUi()
+        {
+            SuspendLayout();
+            try
+            {
+                while (Controls.Count > 0)
+                {
+                    Control c = Controls[0];
+                    Controls.RemoveAt(0);
+                    c.Dispose();
+                }
+                if (_boldFont != null)
+                {
+                    _boldFont.Dispose();
+                    _boldFont = null;
+                }
+
+                Text = Strings.SettingsTitle;
+                BuildUi();
+                LoadValues();
+            }
+            finally
+            {
+                ResumeLayout(true);
+            }
         }
 
         // ------------------------------------------------------------------ UI
@@ -104,30 +163,26 @@ namespace ResShortcut
             _lblCurrent.Text = "?";
 
             _cbNormal = NewCombo();
-            Button btnCurrent = NewButton("Lấy res hiện tại");
+            Button btnCurrent = NewButton(Strings.BtnUseCurrent);
             btnCurrent.Click += delegate { SelectCurrentAsNormal(); };
 
             _cbCustom = NewCombo();
-            Button btnTest = NewButton("Thử ngay");
+            Button btnTest = NewButton(Strings.BtnTest);
             btnTest.Click += delegate { TestCustom(); };
 
-            _chkOnlyNv = NewCheck("Chỉ hiện res custom tạo trong NVIDIA Control Panel");
+            _chkOnlyNv = NewCheck(Strings.ChkOnlyNv);
             _chkOnlyNv.CheckedChanged += delegate { if (!_loading) FillCustomCombo(SelectedRes(_cbCustom)); };
 
             _cbScaling = NewCombo();
-            _cbScaling.Items.Add("Giữ nguyên (theo NVIDIA Control Panel)");
-            _cbScaling.Items.Add("Kéo giãn toàn màn hình (stretched)");
-            _cbScaling.Items.Add("Không scale – căn giữa (viền đen)");
+            _cbScaling.Items.Add(Strings.ScalingKeep);
+            _cbScaling.Items.Add(Strings.ScalingStretch);
+            _cbScaling.Items.Add(Strings.ScalingCenter);
 
             Label resHint = NewHint();
-            resHint.Text =
-                "Res tùy chọn phải được tạo trước trong NVIDIA Control Panel: Display > Change resolution > " +
-                "Customize... > Create Custom Resolution. Tạo xong bấm \"Làm mới\".\n" +
-                "Muốn hình bị kéo giãn (stretched): Adjust desktop size and position > Scaling mode = " +
-                "Full-screen, Perform scaling on = GPU.";
-            Button btnNvcp = NewButton("Mở NVIDIA Control Panel");
+            resHint.Text = Strings.ResHint;
+            Button btnNvcp = NewButton(Strings.BtnOpenNvcp);
             btnNvcp.Click += delegate { OpenNvidiaControlPanel(); };
-            Button btnRefresh = NewButton("Làm mới");
+            Button btnRefresh = NewButton(Strings.BtnRefresh);
             btnRefresh.Click += delegate { ReloadModes(); };
 
             _hkToggle = new HotkeyBox();
@@ -135,25 +190,40 @@ namespace ResShortcut
             _hkNormal = new HotkeyBox();
             foreach (HotkeyBox h in new HotkeyBox[] { _hkToggle, _hkCustom, _hkNormal }) h.Font = Font;
             Label keyHint = NewHint();
-            keyHint.Text = "Bấm vào ô rồi nhấn tổ hợp phím (vd Ctrl + Alt + F8, hoặc 1 phím như F8 / Pause). " +
-                           "Backspace / Delete / Esc để xóa.";
+            keyHint.Text = Strings.KeyHint;
 
-            _chkAutoStart = NewCheck("Khởi động cùng Windows");
-            _chkRestore = NewCheck("Tự về res bình thường khi thoát app");
-            _chkPersist = NewCheck("Lưu res vào Windows (giữ nguyên sau khi khởi động lại máy)");
-            _chkNotify = NewCheck("Hiện thông báo khi chuyển res");
+            _cbLanguage = NewCombo();
+            _cbLanguage.Items.Add(Strings.LanguageDisplayName(AppLanguage.Vi));
+            _cbLanguage.Items.Add(Strings.LanguageDisplayName(AppLanguage.En));
+            _cbLanguage.Items.Add(Strings.LanguageDisplayName(AppLanguage.Zh));
+            _cbLanguage.SelectedIndexChanged += delegate
+            {
+                if (_loading || _cbLanguage.SelectedIndex < 0) return;
+                AppLanguage next = (AppLanguage)_cbLanguage.SelectedIndex;
+                if (next == _cfg.Language) return;
+                // Trì hoãn rebuild sang vòng message kế tiếp để không Dispose chính ComboBox đang phát sự kiện.
+                if (IsHandleCreated)
+                    BeginInvoke(new MethodInvoker(delegate { if (!IsDisposed) ApplyLanguage(next); }));
+                else
+                    ApplyLanguage(next);
+            };
 
-            Button btnSave = NewButton("Lưu");
+            _chkAutoStart = NewCheck(Strings.ChkAutoStart);
+            _chkRestore = NewCheck(Strings.ChkRestoreOnExit);
+            _chkPersist = NewCheck(Strings.ChkPersist);
+            _chkNotify = NewCheck(Strings.ChkNotify);
+
+            Button btnSave = NewButton(Strings.BtnSave);
             btnSave.Click += delegate { SaveAndClose(); };
-            Button btnCancel = NewButton("Hủy");
+            Button btnCancel = NewButton(Strings.BtnCancel);
             // Form mở dạng modeless (Show) nên phải tự Close – DialogResult không tự đóng form.
             btnCancel.Click += delegate { Close(); };
 
             // --- Kích thước cột
             string[] rowLabels =
             {
-                "Màn hình:", "Đang dùng:", "Res bình thường:", "Res tùy chọn:", "Scaling:",
-                "Chuyển qua lại:", "Sang res tùy chọn:", "Về res bình thường:"
+                Strings.LblDisplay, Strings.LblCurrent, Strings.LblNormalRes, Strings.LblCustomRes, Strings.LblScaling,
+                Strings.LblHkToggle, Strings.LblHkCustom, Strings.LblHkNormal, Strings.LblLanguage
             };
             _labelW = 0;
             foreach (string s in rowLabels) _labelW = Math.Max(_labelW, TextWidth(s));
@@ -161,9 +231,14 @@ namespace ResShortcut
             _fieldW = _em * 20;
             _extraW = Math.Max(TextWidth(btnCurrent.Text), TextWidth(btnTest.Text)) + _em * 2;
             _rowH = Math.Max(_cbNormal.Height, _hkToggle.Height) + 2;
-            int innerW = _labelW + _fieldW + _gap + _extraW;
+
+            int minInnerW = _labelW + _fieldW + _gap + _extraW;
+            foreach (CheckBox c in new CheckBox[] { _chkAutoStart, _chkRestore, _chkPersist, _chkNotify })
+                minInnerW = Math.Max(minInnerW, c.PreferredSize.Width + _gap);
+            minInnerW = Math.Max(minInnerW, _labelW + _chkOnlyNv.PreferredSize.Width + _gap);
+            int innerW = minInnerW;
             int groupW = innerW + _pad * 2;
-            int wideW = _fieldW + _gap + _extraW;   // ô trải dài qua cột nút
+            int wideW = innerW - _labelW;   // ô trải dài qua cột nút
 
             foreach (Button b in new Button[] { btnCurrent, btnTest, btnNvcp, btnRefresh, btnSave, btnCancel })
                 b.Height = _rowH + 2;
@@ -172,22 +247,22 @@ namespace ResShortcut
             int y = _pad;
 
             // --- Nhóm: Màn hình
-            GroupBox gDisplay = NewGroup("Màn hình", y, groupW);
+            GroupBox gDisplay = NewGroup(Strings.GrpDisplay, y, groupW);
             int gy = GroupFirstRow();
-            gy = Row(gDisplay, gy, "Màn hình:", _cbDisplay, wideW, null);
+            gy = Row(gDisplay, gy, Strings.LblDisplay, _cbDisplay, wideW, null);
             _lblNvStatus.Bounds = new Rectangle(_pad + _labelW, gy, wideW, TextHeight("A\nB", wideW));
             gDisplay.Controls.Add(_lblNvStatus);
             gy = _lblNvStatus.Bottom + _gap;
             y = EndGroup(gDisplay, gy);
 
             // --- Nhóm: Độ phân giải
-            GroupBox gRes = NewGroup("Độ phân giải", y, groupW);
+            GroupBox gRes = NewGroup(Strings.GrpResolution, y, groupW);
             gy = GroupFirstRow();
-            gy = Row(gRes, gy, "Đang dùng:", _lblCurrent, wideW, null);
-            gy = Row(gRes, gy, "Res bình thường:", _cbNormal, _fieldW, btnCurrent);
-            gy = Row(gRes, gy, "Res tùy chọn:", _cbCustom, _fieldW, btnTest);
+            gy = Row(gRes, gy, Strings.LblCurrent, _lblCurrent, wideW, null);
+            gy = Row(gRes, gy, Strings.LblNormalRes, _cbNormal, _fieldW, btnCurrent);
+            gy = Row(gRes, gy, Strings.LblCustomRes, _cbCustom, _fieldW, btnTest);
             gy = Row(gRes, gy, null, _chkOnlyNv, wideW, null);
-            gy = Row(gRes, gy, "Scaling:", _cbScaling, _fieldW, null);
+            gy = Row(gRes, gy, Strings.LblScaling, _cbScaling, _fieldW, null);
             gy = FullWidth(gRes, gy, resHint, innerW);
             btnNvcp.Width = TextWidth(btnNvcp.Text) + _em * 2;
             btnRefresh.Width = TextWidth(btnRefresh.Text) + _em * 2;
@@ -199,17 +274,18 @@ namespace ResShortcut
             y = EndGroup(gRes, gy);
 
             // --- Nhóm: Phím tắt
-            GroupBox gKeys = NewGroup("Phím tắt", y, groupW);
+            GroupBox gKeys = NewGroup(Strings.GrpHotkeys, y, groupW);
             gy = GroupFirstRow();
-            gy = Row(gKeys, gy, "Chuyển qua lại:", _hkToggle, _fieldW, null);
-            gy = Row(gKeys, gy, "Sang res tùy chọn:", _hkCustom, _fieldW, null);
-            gy = Row(gKeys, gy, "Về res bình thường:", _hkNormal, _fieldW, null);
+            gy = Row(gKeys, gy, Strings.LblHkToggle, _hkToggle, _fieldW, null);
+            gy = Row(gKeys, gy, Strings.LblHkCustom, _hkCustom, _fieldW, null);
+            gy = Row(gKeys, gy, Strings.LblHkNormal, _hkNormal, _fieldW, null);
             gy = FullWidth(gKeys, gy, keyHint, innerW);
             y = EndGroup(gKeys, gy);
 
             // --- Nhóm: Tùy chọn
-            GroupBox gOpts = NewGroup("Tùy chọn", y, groupW);
+            GroupBox gOpts = NewGroup(Strings.GrpOptions, y, groupW);
             gy = GroupFirstRow();
+            gy = Row(gOpts, gy, Strings.LblLanguage, _cbLanguage, _fieldW, null);
             foreach (CheckBox c in new CheckBox[] { _chkAutoStart, _chkRestore, _chkPersist, _chkNotify })
             {
                 c.Location = new Point(_pad, gy);
@@ -353,8 +429,9 @@ namespace ResShortcut
                 if (_cbDisplay.SelectedIndex < 0 && _cbDisplay.Items.Count > 0) _cbDisplay.SelectedIndex = 0;
 
                 _cbScaling.SelectedIndex = (int)_cfg.Scaling;
+                _cbLanguage.SelectedIndex = (int)_cfg.Language;
                 _chkOnlyNv.Checked = _cfg.OnlyNvidiaCustom;
-                _chkAutoStart.Checked = AutoStart.IsEnabled();
+                _chkAutoStart.Checked = _autoStartChecked;
                 _chkRestore.Checked = _cfg.RestoreOnExit;
                 _chkPersist.Checked = _cfg.Persist;
                 _chkNotify.Checked = _cfg.ShowNotifications;
@@ -397,7 +474,7 @@ namespace ResShortcut
             {
                 _modes = new List<Resolution>();
                 _nvCustoms = new List<Resolution>();
-                _lblNvStatus.Text = "Không tìm thấy màn hình nào.";
+                _lblNvStatus.Text = Strings.ErrNoDisplayAny;
                 _lblCurrent.Text = "?";
                 FillCombo(_cbNormal, new List<ModeItem>(), null);
                 FillCombo(_cbCustom, new List<ModeItem>(), null);
@@ -408,8 +485,7 @@ namespace ResShortcut
             string status;
             _nvCustoms = NvApi.GetCustomResolutions(d.DeviceName, out status);
             if (!d.IsNvidia && _nvCustoms.Count == 0)
-                status = "Màn hình này đang chạy trên \"" + d.AdapterName + "\" (không phải NVIDIA) – vẫn đổi res được, " +
-                         "nhưng không có danh sách res custom của NVIDIA.";
+                status = Strings.NonNvidiaStatus(d.AdapterName);
             _lblNvStatus.Text = status;
             _chkOnlyNv.Enabled = _nvCustoms.Count > 0;
 
@@ -518,7 +594,7 @@ namespace ResShortcut
             Resolution target = SelectedRes(_cbCustom);
             if (d == null || target == null)
             {
-                MessageBox.Show(this, "Hãy chọn res tùy chọn trước.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, Strings.MsgSelectCustomFirst, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -572,9 +648,7 @@ namespace ResShortcut
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this,
-                    "Không mở được NVIDIA Control Panel (" + ex.Message + ").\n" +
-                    "Hãy chuột phải ra Desktop > NVIDIA Control Panel.",
+                MessageBox.Show(this, Strings.MsgOpenNvcpFailed(ex.Message),
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -611,17 +685,17 @@ namespace ResShortcut
 
             if (d == null)
             {
-                MessageBox.Show(this, "Không tìm thấy màn hình nào.", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, Strings.ErrNoDisplayAny, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             if (normal == null || custom == null)
             {
-                MessageBox.Show(this, "Hãy chọn cả res bình thường và res tùy chọn.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Strings.MsgSelectBothRes, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (normal.Equals(custom))
             {
-                MessageBox.Show(this, "Res bình thường và res tùy chọn đang giống nhau.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Strings.MsgSameRes, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -633,7 +707,7 @@ namespace ResShortcut
                 if (hk.IsEmpty) continue;
                 if (used.Contains(hk))
                 {
-                    MessageBox.Show(this, "Phím tắt " + hk + " đang bị gán 2 lần.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, Strings.MsgDuplicateHotkey(hk), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     box.Focus();
                     return;
                 }
@@ -641,9 +715,7 @@ namespace ResShortcut
 
                 if (hk.Modifiers == 0 && !IsSafeStandaloneKey((Keys)hk.Key))
                 {
-                    DialogResult answer = MessageBox.Show(this,
-                        "Phím \"" + hk + "\" không kèm Ctrl/Alt/Shift sẽ bị ResShortcut chiếm trên toàn hệ thống " +
-                        "(không gõ được phím đó trong game/ứng dụng khác).\n\nVẫn dùng phím này?",
+                    DialogResult answer = MessageBox.Show(this, Strings.MsgStandaloneKeyWarning(hk),
                         Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                     if (answer != DialogResult.Yes)
                     {
@@ -654,8 +726,7 @@ namespace ResShortcut
             }
             if (used.Count == 0)
             {
-                DialogResult answer = MessageBox.Show(this,
-                    "Chưa gán phím tắt nào – chỉ có thể chuyển res từ menu ở khay hệ thống.\n\nVẫn lưu?",
+                DialogResult answer = MessageBox.Show(this, Strings.MsgNoHotkeyWarning,
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes) return;
             }
@@ -666,7 +737,7 @@ namespace ResShortcut
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Không cài được \"Khởi động cùng Windows\": " + ex.Message, Text,
+                MessageBox.Show(this, Strings.MsgAutoStartFailed(ex.Message), Text,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
 
@@ -674,6 +745,7 @@ namespace ResShortcut
             _cfg.NormalRes = normal;
             _cfg.CustomRes = custom;
             _cfg.Scaling = SelectedScaling;
+            _cfg.Language = _cbLanguage.SelectedIndex < 0 ? AppLanguage.Vi : (AppLanguage)_cbLanguage.SelectedIndex;
             _cfg.OnlyNvidiaCustom = _chkOnlyNv.Checked;
             _cfg.RestoreOnExit = _chkRestore.Checked;
             _cfg.Persist = _chkPersist.Checked;

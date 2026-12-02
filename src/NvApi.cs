@@ -81,14 +81,14 @@ namespace ResShortcut
                 IntPtr lib = LoadSystemLibrary(dllName);
                 if (lib == IntPtr.Zero)
                 {
-                    _initError = "Không tìm thấy driver NVIDIA (nvapi).";
+                    _initError = Strings.NvErrNoDriver;
                     return false;
                 }
 
                 IntPtr qiPtr = NativeMethods.GetProcAddress(lib, "nvapi_QueryInterface");
                 if (qiPtr == IntPtr.Zero)
                 {
-                    _initError = "Driver NVIDIA không hỗ trợ NVAPI.";
+                    _initError = Strings.NvErrUnsupported;
                     return false;
                 }
 
@@ -96,7 +96,7 @@ namespace ResShortcut
                 InitializeFn init = GetFunction<InitializeFn>(query, ID_NvAPI_Initialize);
                 if (init == null || init() != NVAPI_OK)
                 {
-                    _initError = "Không khởi tạo được NVAPI.";
+                    _initError = Strings.NvErrInitFailed;
                     return false;
                 }
 
@@ -104,7 +104,7 @@ namespace ResShortcut
                 _enumCustomDisplay = GetFunction<EnumCustomDisplayFn>(query, ID_NvAPI_DISP_EnumCustomDisplay);
                 if (_getDisplayId == null || _enumCustomDisplay == null)
                 {
-                    _initError = "Driver NVIDIA quá cũ (thiếu hàm EnumCustomDisplay).";
+                    _initError = Strings.NvErrTooOld;
                     return false;
                 }
 
@@ -113,7 +113,7 @@ namespace ResShortcut
             }
             catch (Exception ex)
             {
-                _initError = "Lỗi NVAPI: " + ex.Message;
+                _initError = Strings.NvErrGeneric(ex.Message);
                 return false;
             }
         }
@@ -144,7 +144,7 @@ namespace ResShortcut
                 int r = _getDisplayId(gdiDeviceName, out displayId);
                 if (r != NVAPI_OK)
                 {
-                    status = "Màn hình này không được nối với card NVIDIA (NVAPI " + r + ").";
+                    status = Strings.NvErrNotConnected(r);
                     return list;
                 }
 
@@ -166,15 +166,15 @@ namespace ResShortcut
                 }
 
                 if (list.Count > 0)
-                    status = "NVIDIA: đọc được " + list.Count + " res custom từ NVIDIA Control Panel.";
+                    status = Strings.NvStatusFound(list.Count);
                 else if (last == NVAPI_END_ENUMERATION)
-                    status = "NVIDIA: chưa có res custom nào trong NVIDIA Control Panel cho màn hình này.";
+                    status = Strings.NvStatusEmpty;
                 else
-                    status = "NVIDIA: không đọc được danh sách res custom (NVAPI " + last + ").";
+                    status = Strings.NvStatusReadFailed(last);
             }
             catch (Exception ex)
             {
-                status = "Lỗi NVAPI: " + ex.Message;
+                status = Strings.NvErrGeneric(ex.Message);
             }
             return list;
         }

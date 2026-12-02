@@ -22,6 +22,12 @@ namespace ResShortcut
         private readonly ToolStripMenuItem _miToggle;
         private readonly ToolStripMenuItem _miCustom;
         private readonly ToolStripMenuItem _miNormal;
+        private readonly ToolStripMenuItem _miLanguage;
+        private readonly ToolStripMenuItem _miLangVi;
+        private readonly ToolStripMenuItem _miLangEn;
+        private readonly ToolStripMenuItem _miLangZh;
+        private readonly ToolStripMenuItem _miSettings;
+        private readonly ToolStripMenuItem _miExit;
         private readonly MessageWindow _window;
         private readonly Icon _iconNormal;
         private readonly Icon _iconCustom;
@@ -47,20 +53,27 @@ namespace ResShortcut
             _appIcon = LoadAppIcon();
 
             _menu = new ContextMenuStrip();
-            _miStatus = new ToolStripMenuItem("Đang dùng: ?");
+            _miStatus = new ToolStripMenuItem(Strings.MenuCurrent("?"));
             _miStatus.Enabled = false;
-            _miToggle = new ToolStripMenuItem("Chuyển qua lại", null, delegate { DoSwitch(SwitchAction.Toggle); });
-            _miCustom = new ToolStripMenuItem("Sang res tùy chọn", null, delegate { DoSwitch(SwitchAction.Custom); });
-            _miNormal = new ToolStripMenuItem("Về res bình thường", null, delegate { DoSwitch(SwitchAction.Normal); });
-            ToolStripMenuItem miSettings = new ToolStripMenuItem("Cài đặt...", null, delegate { ShowSettings(); });
-            _boldMenuFont = new Font(miSettings.Font, FontStyle.Bold);
-            miSettings.Font = _boldMenuFont;
-            ToolStripMenuItem miExit = new ToolStripMenuItem("Thoát", null, delegate { ExitApp(); });
+            _miToggle = new ToolStripMenuItem(Strings.MenuToggle, null, delegate { DoSwitch(SwitchAction.Toggle); });
+            _miCustom = new ToolStripMenuItem(Strings.MenuCustom, null, delegate { DoSwitch(SwitchAction.Custom); });
+            _miNormal = new ToolStripMenuItem(Strings.MenuNormal, null, delegate { DoSwitch(SwitchAction.Normal); });
+
+            _miLangVi = new ToolStripMenuItem(Strings.LanguageDisplayName(AppLanguage.Vi), null, delegate { ChangeLanguage(AppLanguage.Vi); });
+            _miLangEn = new ToolStripMenuItem(Strings.LanguageDisplayName(AppLanguage.En), null, delegate { ChangeLanguage(AppLanguage.En); });
+            _miLangZh = new ToolStripMenuItem(Strings.LanguageDisplayName(AppLanguage.Zh), null, delegate { ChangeLanguage(AppLanguage.Zh); });
+            _miLanguage = new ToolStripMenuItem(Strings.MenuLanguage);
+            _miLanguage.DropDownItems.AddRange(new ToolStripItem[] { _miLangVi, _miLangEn, _miLangZh });
+
+            _miSettings = new ToolStripMenuItem(Strings.MenuSettings, null, delegate { ShowSettings(); });
+            _boldMenuFont = new Font(_miSettings.Font, FontStyle.Bold);
+            _miSettings.Font = _boldMenuFont;
+            _miExit = new ToolStripMenuItem(Strings.MenuExit, null, delegate { ExitApp(); });
             _menu.Items.AddRange(new ToolStripItem[]
             {
                 _miStatus, new ToolStripSeparator(),
                 _miToggle, _miCustom, _miNormal, new ToolStripSeparator(),
-                miSettings, miExit
+                _miLanguage, _miSettings, _miExit
             });
             _menu.Opening += delegate { UpdateMenu(); };
 
@@ -90,7 +103,7 @@ namespace ResShortcut
             }
             else if (!startedWithWindows && _cfg.ShowNotifications)
             {
-                ShowBalloon("ResShortcut đang chạy ở khay hệ thống", HotkeySummary(), ToolTipIcon.Info);
+                ShowBalloon(Strings.BalloonRunningTitle, HotkeySummary(), ToolTipIcon.Info);
             }
         }
 
@@ -119,13 +132,11 @@ namespace ResShortcut
             if (!_window.Register(HK_NORMAL, _cfg.NormalHotkey)) failed.Add(_cfg.NormalHotkey.ToString());
             if (failed.Count == 0) return;
 
-            string msg = "Không đăng ký được phím tắt: " + string.Join(", ", failed.ToArray()) + ".\n" +
-                         "Phím có thể đang bị ứng dụng khác dùng (Discord, OBS, overlay NVIDIA...). " +
-                         "Hãy chọn tổ hợp khác trong Cài đặt.";
+            string msg = Strings.ErrHotkeyRegister(string.Join(", ", failed.ToArray()));
             if (showErrors)
                 MessageBox.Show(msg, "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             else
-                ShowBalloon("Lỗi phím tắt", msg, ToolTipIcon.Warning);
+                ShowBalloon(Strings.BalloonHotkeyErrorTitle, msg, ToolTipIcon.Warning);
         }
 
         private void OnHotkey(int id)
@@ -144,10 +155,10 @@ namespace ResShortcut
         private string HotkeySummary()
         {
             List<string> parts = new List<string>();
-            if (!_cfg.ToggleHotkey.IsEmpty) parts.Add(_cfg.ToggleHotkey + ": chuyển qua lại");
-            if (!_cfg.CustomHotkey.IsEmpty) parts.Add(_cfg.CustomHotkey + ": res tùy chọn");
-            if (!_cfg.NormalHotkey.IsEmpty) parts.Add(_cfg.NormalHotkey + ": res bình thường");
-            if (parts.Count == 0) return "Chưa gán phím tắt – dùng menu chuột phải ở icon.";
+            if (!_cfg.ToggleHotkey.IsEmpty) parts.Add(Strings.SummaryToggle(_cfg.ToggleHotkey));
+            if (!_cfg.CustomHotkey.IsEmpty) parts.Add(Strings.SummaryCustom(_cfg.CustomHotkey));
+            if (!_cfg.NormalHotkey.IsEmpty) parts.Add(Strings.SummaryNormal(_cfg.NormalHotkey));
+            if (parts.Count == 0) return Strings.SummaryNoHotkey;
             return string.Join("\n", parts.ToArray());
         }
 
@@ -180,14 +191,34 @@ namespace ResShortcut
 
             if (error != null)
             {
-                ShowBalloon("Không đổi được độ phân giải", error, ToolTipIcon.Error);
+                ShowBalloon(Strings.BalloonSwitchFailedTitle, error, ToolTipIcon.Error);
                 return;
             }
             if (_cfg.ShowNotifications)
             {
-                ShowBalloon(toCustom ? "Res tùy chọn" : "Res bình thường",
-                    "Đã chuyển sang " + (applied ?? (toCustom ? _cfg.CustomRes : _cfg.NormalRes)), ToolTipIcon.Info);
+                ShowBalloon(toCustom ? Strings.BalloonCustomTitle : Strings.BalloonNormalTitle,
+                    Strings.BalloonSwitchedTo(applied ?? (toCustom ? _cfg.CustomRes : _cfg.NormalRes)), ToolTipIcon.Info);
             }
+        }
+
+        private void ChangeLanguage(AppLanguage lang)
+        {
+            if (_cfg.Language == lang && Strings.Current == lang) return;
+            _cfg.Language = lang;
+            Strings.Current = lang;
+            try
+            {
+                _cfg.Save();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(Strings.ErrSaveConfig(AppConfig.FilePath, ex.Message),
+                    "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            UpdateState();
+            UpdateMenu();
+            if (_settings != null && !_settings.IsDisposed)
+                _settings.ApplyLanguage(lang);
         }
 
         private void OnDisplaySettingsChanged(object sender, EventArgs e)
@@ -203,7 +234,7 @@ namespace ResShortcut
 
             _tray.Icon = _customActive ? _iconCustom : _iconNormal;
             string tip = "ResShortcut: " + (_current == null ? "?" : _current.ToShortString()) +
-                         (_customActive ? " (tùy chọn)" : string.Empty);
+                         (_customActive ? Strings.TooltipCustomSuffix : string.Empty);
             _tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
         }
 
@@ -212,9 +243,18 @@ namespace ResShortcut
             UpdateState();
             bool ready = _cfg.IsComplete;
 
-            _miStatus.Text = "Đang dùng: " + (_current == null ? "?" : _current.ToString());
-            _miCustom.Text = "Sang res tùy chọn" + (ready ? "  (" + _cfg.CustomRes + ")" : string.Empty);
-            _miNormal.Text = "Về res bình thường" + (ready ? "  (" + _cfg.NormalRes + ")" : string.Empty);
+            _miStatus.Text = Strings.MenuCurrent(_current == null ? "?" : _current.ToString());
+            _miToggle.Text = Strings.MenuToggle;
+            _miCustom.Text = Strings.MenuCustom + (ready ? "  (" + _cfg.CustomRes + ")" : string.Empty);
+            _miNormal.Text = Strings.MenuNormal + (ready ? "  (" + _cfg.NormalRes + ")" : string.Empty);
+            _miLanguage.Text = Strings.MenuLanguage;
+            _miSettings.Text = Strings.MenuSettings;
+            _miExit.Text = Strings.MenuExit;
+
+            _miLangVi.Checked = _cfg.Language == AppLanguage.Vi;
+            _miLangEn.Checked = _cfg.Language == AppLanguage.En;
+            _miLangZh.Checked = _cfg.Language == AppLanguage.Zh;
+
             _miCustom.Checked = _customActive;
             _miNormal.Checked = ready && !_customActive && ResSwitcher.IsNormalActive(_cfg, _current);
 
@@ -262,23 +302,27 @@ namespace ResShortcut
             if (form != null && form.Result != null)
             {
                 _cfg = form.Result;
+                Strings.Current = _cfg.Language;
                 try
                 {
                     _cfg.Save();
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Không lưu được cấu hình vào " + AppConfig.FilePath + ":\n" + ex.Message,
+                    MessageBox.Show(Strings.ErrSaveConfig(AppConfig.FilePath, ex.Message),
                         "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 RegisterHotkeys(true);
                 UpdateState();
-                if (_cfg.ShowNotifications) ShowBalloon("Đã lưu cài đặt", HotkeySummary(), ToolTipIcon.Info);
+                UpdateMenu();
+                if (_cfg.ShowNotifications) ShowBalloon(Strings.BalloonSavedTitle, HotkeySummary(), ToolTipIcon.Info);
             }
             else
             {
+                Strings.Current = _cfg.Language;
                 RegisterHotkeys(false);
                 UpdateState();
+                UpdateMenu();
             }
         }
 

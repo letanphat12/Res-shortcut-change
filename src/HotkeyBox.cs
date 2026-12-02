@@ -7,7 +7,6 @@ namespace ResShortcut
     /// <summary>Ô nhập phím tắt: bấm tổ hợp phím để gán, Backspace/Delete/Esc để xóa.</summary>
     internal sealed class HotkeyBox : TextBox
     {
-        private const string EmptyText = "(không dùng)";
         private Hotkey _value;
 
         public event EventHandler ValueChanged;
@@ -19,7 +18,7 @@ namespace ResShortcut
             ShortcutsEnabled = false;
             Cursor = Cursors.Hand;
             TextAlign = HorizontalAlignment.Center;
-            Text = EmptyText;
+            Text = Strings.HotkeyEmpty;
         }
 
         public Hotkey Value
@@ -28,9 +27,14 @@ namespace ResShortcut
             set
             {
                 _value = value;
-                Text = value.IsEmpty ? EmptyText : value.ToString();
+                Text = value.IsEmpty ? Strings.HotkeyEmpty : value.ToString();
                 if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
             }
+        }
+
+        public void RefreshText()
+        {
+            Text = _value.IsEmpty ? Strings.HotkeyEmpty : _value.ToString();
         }
 
         private static int CurrentModifiers(KeyEventArgs e)
@@ -93,13 +97,13 @@ namespace ResShortcut
             e.SuppressKeyPress = true;
             // Nhả phím modifier mà chưa bấm phím chính -> hiện lại giá trị cũ.
             if (Hotkey.IsModifierKey(e.KeyCode) && CurrentModifiers(e) == 0)
-                Text = _value.IsEmpty ? EmptyText : _value.ToString();
+                Text = _value.IsEmpty ? Strings.HotkeyEmpty : _value.ToString();
         }
 
         protected override void OnLeave(EventArgs e)
         {
             base.OnLeave(e);
-            Text = _value.IsEmpty ? EmptyText : _value.ToString();
+            Text = _value.IsEmpty ? Strings.HotkeyEmpty : _value.ToString();
         }
 
         protected override void OnKeyPress(KeyPressEventArgs e)

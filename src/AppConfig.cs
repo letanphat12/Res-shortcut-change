@@ -20,6 +20,7 @@ namespace ResShortcut
         public bool RestoreOnExit = true;
         public bool ShowNotifications = true;
         public bool OnlyNvidiaCustom = true;
+        public AppLanguage Language = AppLanguage.Vi;
         public Hotkey ToggleHotkey = new Hotkey(Hotkey.MOD_CONTROL | Hotkey.MOD_ALT, (int)Keys.F8);
         public Hotkey CustomHotkey;
         public Hotkey NormalHotkey;
@@ -107,6 +108,7 @@ namespace ResShortcut
             if (values.TryGetValue("RestoreOnExit", out v)) cfg.RestoreOnExit = ParseBool(v, cfg.RestoreOnExit);
             if (values.TryGetValue("ShowNotifications", out v)) cfg.ShowNotifications = ParseBool(v, cfg.ShowNotifications);
             if (values.TryGetValue("OnlyNvidiaCustom", out v)) cfg.OnlyNvidiaCustom = ParseBool(v, cfg.OnlyNvidiaCustom);
+            if (values.TryGetValue("Language", out v)) cfg.Language = Strings.ParseLanguage(v);
             if (values.TryGetValue("HotkeyToggle", out v)) cfg.ToggleHotkey = Hotkey.Parse(v);
             if (values.TryGetValue("HotkeyCustom", out v)) cfg.CustomHotkey = Hotkey.Parse(v);
             if (values.TryGetValue("HotkeyNormal", out v)) cfg.NormalHotkey = Hotkey.Parse(v);
@@ -124,6 +126,7 @@ namespace ResShortcut
             sb.AppendLine("; Res: RộngxCao@Hz (vd 1440x1080@144). Bỏ @Hz để tự chọn Hz cao nhất.");
             sb.AppendLine("; Hotkey: modifiers,vk  (modifiers: Alt=1 Ctrl=2 Shift=4 Win=8 - cộng lại; vk = mã phím ảo Windows).");
             sb.AppendLine("; Scaling: Keep | Stretch | Center");
+            sb.AppendLine("; Language: vi | en | zh");
             sb.AppendLine("Display=" + DisplayDevice);
             sb.AppendLine("NormalRes=" + (NormalRes != null ? NormalRes.Serialize() : string.Empty));
             sb.AppendLine("CustomRes=" + (CustomRes != null ? CustomRes.Serialize() : string.Empty));
@@ -132,6 +135,7 @@ namespace ResShortcut
             sb.AppendLine("RestoreOnExit=" + (RestoreOnExit ? "1" : "0"));
             sb.AppendLine("ShowNotifications=" + (ShowNotifications ? "1" : "0"));
             sb.AppendLine("OnlyNvidiaCustom=" + (OnlyNvidiaCustom ? "1" : "0"));
+            sb.AppendLine("Language=" + Strings.ToCode(Language));
             sb.AppendLine("HotkeyToggle=" + ToggleHotkey.Serialize());
             sb.AppendLine("HotkeyCustom=" + CustomHotkey.Serialize());
             sb.AppendLine("HotkeyNormal=" + NormalHotkey.Serialize());

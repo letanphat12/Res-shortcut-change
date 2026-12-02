@@ -51,10 +51,10 @@ namespace ResShortcut
             toCustom = false;
 
             if (!cfg.IsComplete)
-                return "Chưa chọn res bình thường / res tùy chọn. Mở Cài đặt để thiết lập.";
+                return Strings.ErrConfigIncomplete;
 
             string device = ResolveDevice(cfg);
-            if (device == null) return "Không tìm thấy màn hình nào.";
+            if (device == null) return Strings.ErrNoDisplayAny;
 
             switch (action)
             {

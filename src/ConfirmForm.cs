@@ -54,13 +54,13 @@ namespace ResShortcut
             buttons.WrapContents = false;
 
             Button revert = new Button();
-            revert.Text = "Quay lại";
+            revert.Text = Strings.BtnRevert;
             revert.AutoSize = true;
             revert.MinimumSize = new Size(em * 6, 0);
             revert.DialogResult = DialogResult.No;
 
             Button keep = new Button();
-            keep.Text = "Giữ res này";
+            keep.Text = Strings.BtnKeep;
             keep.AutoSize = true;
             keep.MinimumSize = new Size(em * 6, 0);
             keep.DialogResult = DialogResult.Yes;
@@ -100,7 +100,7 @@ namespace ResShortcut
 
         private void UpdateText()
         {
-            _label.Text = "Đã chuyển sang " + _res + ".\n\nGiữ độ phân giải này?\nTự động quay lại sau " + _remaining + " giây.";
+            _label.Text = Strings.ConfirmMessage(_res, _remaining);
         }
 
         protected override void Dispose(bool disposing)

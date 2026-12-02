@@ -33,7 +33,7 @@ namespace ResShortcut
         public override string ToString()
         {
             string s = ShortName + " – " + AdapterName;
-            if (IsPrimary) s += "  [màn hình chính]";
+            if (IsPrimary) s += Strings.PrimaryTag;
             return s;
         }
     }
@@ -126,8 +126,8 @@ namespace ResShortcut
         public static string Apply(string device, Resolution target, ScalingMode scaling, bool persist, out Resolution applied)
         {
             applied = null;
-            if (string.IsNullOrEmpty(device)) return "Không tìm thấy màn hình.";
-            if (target == null) return "Chưa chọn độ phân giải.";
+            if (string.IsNullOrEmpty(device)) return Strings.ErrNoDisplay;
+            if (target == null) return Strings.ErrNoResolution;
 
             List<Resolution> modes = GetModes(device);
             bool sizeExists = false;
@@ -143,7 +143,7 @@ namespace ResShortcut
 
             DEVMODE dm = NativeMethods.NewDevMode();
             if (!NativeMethods.EnumDisplaySettingsEx(device, NativeMethods.ENUM_CURRENT_SETTINGS, ref dm, 0))
-                return "Không đọc được thiết lập hiện tại của màn hình " + device + ".";
+                return Strings.ErrReadCurrentSettings(device);
 
             dm.dmPelsWidth = target.Width;
             dm.dmPelsHeight = target.Height;
@@ -174,7 +174,7 @@ namespace ResShortcut
             int flags = persist ? NativeMethods.CDS_UPDATEREGISTRY : 0;
             r = NativeMethods.ChangeDisplaySettingsEx(device, ref dm, IntPtr.Zero, flags, IntPtr.Zero);
             if (r == NativeMethods.DISP_CHANGE_RESTART)
-                return "Windows yêu cầu khởi động lại máy để áp dụng độ phân giải " + target + ".";
+                return Strings.ErrRestartRequired(target);
             if (r != NativeMethods.DISP_CHANGE_SUCCESSFUL)
                 return DescribeFailure(r, target, sizeExists);
 
@@ -187,22 +187,18 @@ namespace ResShortcut
             string reason;
             switch (code)
             {
-                case NativeMethods.DISP_CHANGE_BADMODE: reason = "card/màn hình không hỗ trợ chế độ này"; break;
-                case NativeMethods.DISP_CHANGE_FAILED: reason = "driver từ chối đổi chế độ"; break;
-                case NativeMethods.DISP_CHANGE_NOTUPDATED: reason = "không ghi được vào registry"; break;
+                case NativeMethods.DISP_CHANGE_BADMODE: reason = Strings.DispReasonBadMode; break;
+                case NativeMethods.DISP_CHANGE_FAILED: reason = Strings.DispReasonFailed; break;
+                case NativeMethods.DISP_CHANGE_NOTUPDATED: reason = Strings.DispReasonNotUpdated; break;
                 case NativeMethods.DISP_CHANGE_BADFLAGS:
-                case NativeMethods.DISP_CHANGE_BADPARAM: reason = "tham số không hợp lệ"; break;
-                case NativeMethods.DISP_CHANGE_BADDUALVIEW: reason = "hệ thống đang ở chế độ DualView"; break;
-                default: reason = "mã lỗi " + code; break;
+                case NativeMethods.DISP_CHANGE_BADPARAM: reason = Strings.DispReasonBadParam; break;
+                case NativeMethods.DISP_CHANGE_BADDUALVIEW: reason = Strings.DispReasonBadDualView; break;
+                default: reason = Strings.DispReasonCode(code); break;
             }
 
-            string msg = "Không chuyển được sang " + target + " (" + reason + ").";
+            string msg = Strings.ErrSwitchFailed(target, reason);
             if (!sizeExists)
-            {
-                msg += "\n\nĐộ phân giải " + target.Width + " x " + target.Height +
-                       " chưa có trong danh sách của màn hình. Hãy tạo nó trong NVIDIA Control Panel:\n" +
-                       "Display > Change resolution > Customize... > Create Custom Resolution.";
-            }
+                msg += Strings.ErrModeMissingHint(target.Width, target.Height);
             return msg;
         }
     }

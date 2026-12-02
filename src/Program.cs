@@ -17,15 +17,6 @@ namespace ResShortcut
     {
         private const string MutexName = @"Local\ResShortcut.SingleInstance";
 
-        private const string HelpText =
-            "ResShortcut – đổi độ phân giải bằng phím tắt\n\n" +
-            "Chạy không tham số: chạy nền ở khay hệ thống (phím tắt toàn cục).\n\n" +
-            "Tham số dòng lệnh (dùng cấu hình đã lưu, chạy xong thoát ngay):\n" +
-            "  --toggle   chuyển qua lại res bình thường <-> res tùy chọn\n" +
-            "  --custom   chuyển sang res tùy chọn\n" +
-            "  --normal   về res bình thường\n" +
-            "  --startup  chạy nền, không hiện thông báo chào (dùng khi khởi động cùng Windows)\n";
-
         [STAThread]
         private static int Main(string[] args)
         {
@@ -50,6 +41,7 @@ namespace ResShortcut
 
             SwitchAction? oneShot = null;
             bool startup = false;
+            bool showHelp = false;
             foreach (string arg in args)
             {
                 switch (arg.Trim().TrimStart('-', '/').ToLowerInvariant())
@@ -61,8 +53,8 @@ namespace ResShortcut
                     case "help":
                     case "h":
                     case "?":
-                        MessageBox.Show(HelpText, "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return 0;
+                        showHelp = true;
+                        break;
                 }
             }
 
@@ -73,9 +65,20 @@ namespace ResShortcut
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Không đọc được file cấu hình " + AppConfig.FilePath + ":\n" + ex.Message +
-                                "\n\nSẽ dùng cấu hình mặc định.", "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!showHelp)
+                {
+                    MessageBox.Show(Strings.ErrLoadConfig(AppConfig.FilePath, ex.Message),
+                        "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
                 cfg = new AppConfig();
+            }
+
+            Strings.Current = cfg.Language;
+
+            if (showHelp)
+            {
+                MessageBox.Show(Strings.HelpText, "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 0;
             }
 
             if (oneShot.HasValue) return RunOnce(cfg, oneShot.Value);
@@ -110,7 +113,7 @@ namespace ResShortcut
         {
             try
             {
-                MessageBox.Show("Lỗi không mong muốn:\n\n" + (ex == null ? "(không rõ)" : ex.ToString()),
+                MessageBox.Show(Strings.ErrFatal(ex == null ? null : ex.ToString()),
                     "ResShortcut", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch
